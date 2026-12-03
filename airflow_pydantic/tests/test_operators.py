@@ -54,7 +54,10 @@ class TestOperators:
     def test_ssh_operator_host_filter_instantiate(self, ssh_operator_balancer_filter, dag_args):
         if _airflow_3() is None:
             return pytest.skip("Airflow not installed")
-        from airflow.models.mappedoperator import MappedOperator
+        if _airflow_3():
+            from airflow.sdk.definitions.mappedoperator import MappedOperator
+        else:
+            from airflow.models.mappedoperator import MappedOperator
 
         from airflow_pydantic import Dag
         from airflow_pydantic.testing import pools, variables
