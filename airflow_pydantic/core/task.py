@@ -7,6 +7,7 @@ from ..utils import CallablePath, DatetimeArg, ImportPath, Pool, TriggerRule
 from .base import BaseModel
 from .instantiate import TaskInstantiateMixin
 from .render import TaskRenderMixin
+from .retry import RetryPolicy, _supports_retry_policy
 
 __all__ = (
     "Task",
@@ -34,6 +35,7 @@ class TaskArgs(BaseModel, validate_assignment=True):
         description="allow progressively longer waits between retries by using exponential backoff algorithm on retry delay (delay will be converted into seconds)",
     )
     max_retry_delay: timedelta | None = Field(default=None, description="maximum delay interval between retries")
+    retry_policy: RetryPolicy | None = Field(default=None, description="Airflow task retry policy")
     start_date: DatetimeArg | None = Field(
         default=None,
         description="The start_date for the task, determines the execution_date for the first task instance. The best practice is to have the start_date rounded to your DAG’s schedule_interval. Daily jobs have their start_date some day at 00:00:00, hourly jobs have their start_date at 00:00 of a specific hour. Note that Airflow simply looks at the latest execution_date and adds the schedule_interval to determine the next execution_date. It is also very important to note that different tasks’ dependencies need to line up in time. If task A depends on task B and their start_date are offset in a way that their execution_date don’t line up, A’s dependencies will never be met. If you are looking to delay a task, for example running a daily task at 2AM, look into the TimeSensor and TimeDeltaSensor. We advise against using dynamic start_date and recommend using fixed ones. Read the FAQ entry about start_date for more information.",
@@ -129,6 +131,14 @@ class TaskArgs(BaseModel, validate_assignment=True):
     map_index_template: str | None = Field(default=None, description="Jinja template for mapped task instance labels (Airflow 2.9+).")
     # logger_name (str | None) – Name of the logger used by the Operator to emit logs. If set to None (default), the logger name will fall back to airflow.task.operators.{class.__module__}.{class.__name__} (e.g. SimpleHttpOperator will have airflow.task.operators.airflow.providers.http.operators.http.SimpleHttpOperator as logger).
     # allow_nested_operators (bool) – if True, when an operator is executed within another one a warning message will be logged. If False, then an exception will be raised if the operator is badly used (e.g. nested within another one). In future releases of Airflow this parameter will be removed and an exception will always be thrown when operators are nested within each other (default is True).
+
+    def instantiate_kwargs(self) -> dict[str, Any]:
+        kwargs = self.model_dump(exclude_unset=True)
+        if self.retry_policy is not None:
+            kwargs["retry_policy"] = self.retry_policy.instantiate()
+        elif "retry_policy" in kwargs and not _supports_retry_policy():
+            kwargs.pop("retry_policy")
+        return kwargs
 
 
 TaskReference = Union[str, "Task"]

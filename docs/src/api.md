@@ -18,6 +18,25 @@ This reference is generated from public model signatures and docstrings.
    :undoc-members:
 ```
 
+### Task groups and loops
+
+`TaskGroup` appears in `Dag.tasks` and can contain tasks and nested groups.
+Its `task_id` defaults to its dictionary key. Dependencies resolve within
+the containing task dictionary, using the key before an explicit task ID.
+Plain groups are supported on Airflow 2
+and 3.
+
+`TaskLoop` accepts a positive `max_iterations` and an optional import path
+to a synchronous `until` callable. It creates an Airflow 3.4 loop with
+one terminal body task and a downstream gate.
+
+### Retry policies
+
+`retry_policy` accepts an `ExceptionRetryPolicy` (`kind: exception`) or
+a `ChainRetryPolicy` (`kind: chain`). Rules match dotted exception class
+paths. A chain evaluates its policies in order and uses the first decision
+other than `default`. Delay and timeout fields accept seconds or timedeltas.
+
 ## Operators
 
 ```{eval-rst}

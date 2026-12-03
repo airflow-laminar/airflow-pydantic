@@ -15,6 +15,24 @@ __all__ = (
 )
 
 
+def _render_retry_opt_out(args, imports, airflow_major_version: int) -> ast.expr | None:
+    if args.get("retry_policy", ...) is not None:
+        return None
+    args.pop("retry_policy")
+    if airflow_major_version < 3:
+        return None
+    imports.append(ast.ImportFrom(module="airflow", names=[ast.alias(name="sdk", asname="_retry_sdk")], level=0))
+    return ast.IfExp(
+        test=ast.Call(
+            func=ast.Name(id="getattr"),
+            args=[ast.Name(id="_retry_sdk"), ast.Constant(value="ChainRetryPolicy"), ast.Constant(value=None)],
+            keywords=[],
+        ),
+        body=ast.Dict(keys=[ast.Constant(value="retry_policy")], values=[ast.Constant(value=None)]),
+        orelse=ast.Dict(keys=[], values=[]),
+    )
+
+
 @overload
 def render_base_task_args(self, raw: Literal[False] = False, airflow_major_version: int = 2, **kwargs) -> RenderedCode: ...
 
@@ -29,6 +47,7 @@ def render_base_task_args(self, raw: bool = False, airflow_major_version: int = 
     globals_: list[ast.stmt] = []
 
     args = {**self.model_dump(exclude_unset=True, exclude=["type_"]), **kwargs}
+    retry_opt_out = _render_retry_opt_out(args, imports, airflow_major_version)
     for k, v in args.items():
         new_imports, value = _get_parts_from_value(k, v, self, airflow_major_version=airflow_major_version)
         if new_imports:
@@ -40,11 +59,13 @@ def render_base_task_args(self, raw: bool = False, airflow_major_version: int = 
             # Otherwise, we need to convert it to an AST node
             args[k] = ast.Constant(value=value)
 
-    # Return dictionary literal of args
-    value = ast.Dict(
-        keys=[ast.Constant(value=k) for k in args],
-        values=[v if isinstance(v, ast.AST) else ast.Constant(value=v) for v in args.values()],
-    )
+    # Return dictionary literal of args.
+    keys: list[ast.expr | None] = [ast.Constant(value=k) for k in args]
+    values = list(args.values())
+    if retry_opt_out is not None:
+        keys.append(None)
+        values.append(retry_opt_out)
+    value = ast.Dict(keys=keys, values=values)
     if not raw:
         # If not raw, we need to convert the imports and inside_dag to a string representation
         return [ast.unparse(i) for i in imports], [ast.unparse(i) for i in globals_], ast.unparse(value)
@@ -82,6 +103,7 @@ class TaskRenderMixin:
         globals_: list[ast.stmt] = []
 
         args = {**self.model_dump(exclude_unset=True, exclude=["type_", "operator", "dependencies"]), **kwargs}
+        retry_opt_out = _render_retry_opt_out(args, imports, airflow_major_version)
         for k, v in args.items():
             # For a specific SSH Hook, we want to replace the password with a variable invocation
             if (
@@ -122,6 +144,7 @@ class TaskRenderMixin:
             func=ast.Name(id=operator_name, ctx=ast.Load()),
             args=[],
             keywords=[ast.keyword(arg=k, value=ast.Constant(value=v) if not isinstance(v, ast.AST) else v) for k, v in args.items()]
+            + ([] if retry_opt_out is None else [ast.keyword(arg=None, value=retry_opt_out)])
             + ([] if not dag_from_context else [ast.keyword(arg="dag", value=ast.Name(id="dag", ctx=ast.Load()))]),
         )
 
