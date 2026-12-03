@@ -56,7 +56,8 @@ class TaskGroup(BaseModel):
         factory = task_group(group_id=self.task_id, tooltip=self.tooltip, dag=kwargs["dag"])(body)
         if self.loop is None:
             return factory()
-        if not hasattr(factory, "loop"):
+        run_loop = getattr(factory, "loop", None)
+        if run_loop is None:
             raise ValueError("Task loops require Airflow 3.4")
         until: Any = self.loop.until
-        return factory.loop(max_iterations=self.loop.max_iterations, until=until)
+        return run_loop(max_iterations=self.loop.max_iterations, until=until)
