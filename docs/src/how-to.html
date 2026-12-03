@@ -135,6 +135,64 @@ and serialization tasks.</p>
 <p>Task dictionary keys become <code class="docutils literal notranslate"><span class="pre">task_id</span></code> values when the DAG is rendered or
 instantiated. <code class="docutils literal notranslate"><span class="pre">dependencies</span></code> contains upstream task IDs.</p>
 </section>
+<section id="how-to-choose-retries-by-exception">
+<h2>How to choose retries by exception<a class="headerlink" href="#how-to-choose-retries-by-exception" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#how-to-choose-retries-by-exception'">¶</a></h2>
+<p>On Airflow 3.4, set <code class="docutils literal notranslate"><span class="pre">retry_policy</span></code> on a task or in <code class="docutils literal notranslate"><span class="pre">Dag.default_args</span></code>.
+For example, fail immediately on a permission error and allow up to two
+reschedules for a timeout:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">airflow_pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">PythonTask</span>
+</span><span id="line-2">
+</span><span id="line-3"><span class="n">fetch</span> <span class="o">=</span> <span class="n">PythonTask</span><span class="p">(</span>
+</span><span id="line-4">    <span class="n">python_callable</span><span class="o">=</span><span class="s2">"my_project.jobs.fetch"</span><span class="p">,</span>
+</span><span id="line-5">    <span class="n">retries</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+</span><span id="line-6">    <span class="n">retry_policy</span><span class="o">=</span><span class="p">{</span>
+</span><span id="line-7">        <span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"exception"</span><span class="p">,</span>
+</span><span id="line-8">        <span class="s2">"rules"</span><span class="p">:</span> <span class="p">[</span>
+</span><span id="line-9">            <span class="p">{</span><span class="s2">"exception"</span><span class="p">:</span> <span class="s2">"builtins.PermissionError"</span><span class="p">,</span> <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"fail"</span><span class="p">},</span>
+</span><span id="line-10">            <span class="p">{</span>
+</span><span id="line-11">                <span class="s2">"exception"</span><span class="p">:</span> <span class="s2">"builtins.TimeoutError"</span><span class="p">,</span>
+</span><span id="line-12">                <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"reschedule"</span><span class="p">,</span>
+</span><span id="line-13">                <span class="s2">"retry_delay"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
+</span><span id="line-14">                <span class="s2">"max_reschedules"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+</span><span id="line-15">            <span class="p">},</span>
+</span><span id="line-16">        <span class="p">],</span>
+</span><span id="line-17">    <span class="p">},</span>
+</span><span id="line-18"><span class="p">)</span>
+</span></code></pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">chain</span></code> with a <code class="docutils literal notranslate"><span class="pre">policies</span></code> list to try policies in order.
+Reschedules do not consume Airflow retries. Set <code class="docutils literal notranslate"><span class="pre">max_reschedules</span></code>,
+<code class="docutils literal notranslate"><span class="pre">reschedule_timeout</span></code>, or both on each reschedule rule.</p>
+</section>
+<section id="how-to-repeat-a-group-until-a-condition-is-met">
+<h2>How to repeat a group until a condition is met<a class="headerlink" href="#how-to-repeat-a-group-until-a-condition-is-met" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#how-to-repeat-a-group-until-a-condition-is-met'">¶</a></h2>
+<p>Put a <code class="docutils literal notranslate"><span class="pre">TaskGroup</span></code> in <code class="docutils literal notranslate"><span class="pre">Dag.tasks</span></code>. Use the group key in dependencies to
+connect tasks before and after the group. Add <code class="docutils literal notranslate"><span class="pre">loop</span></code> on Airflow 3.4 to
+repeat its body:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">airflow_pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dag</span><span class="p">,</span> <span class="n">EmptyTask</span><span class="p">,</span> <span class="n">PythonTask</span><span class="p">,</span> <span class="n">TaskGroup</span>
+</span><span id="line-2">
+</span><span id="line-3"><span class="n">dag</span> <span class="o">=</span> <span class="n">Dag</span><span class="p">(</span>
+</span><span id="line-4">    <span class="n">dag_id</span><span class="o">=</span><span class="s2">"repeat-batch"</span><span class="p">,</span>
+</span><span id="line-5">    <span class="n">schedule</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="line-6">    <span class="n">tasks</span><span class="o">=</span><span class="p">{</span>
+</span><span id="line-7">        <span class="s2">"pages"</span><span class="p">:</span> <span class="n">TaskGroup</span><span class="p">(</span>
+</span><span id="line-8">            <span class="n">tasks</span><span class="o">=</span><span class="p">{</span><span class="s2">"fetch"</span><span class="p">:</span> <span class="n">PythonTask</span><span class="p">(</span><span class="n">python_callable</span><span class="o">=</span><span class="s2">"my_project.jobs.fetch_page"</span><span class="p">)},</span>
+</span><span id="line-9">            <span class="n">loop</span><span class="o">=</span><span class="p">{</span><span class="s2">"max_iterations"</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s2">"until"</span><span class="p">:</span> <span class="s2">"my_project.jobs.is_last_page"</span><span class="p">},</span>
+</span><span id="line-10">        <span class="p">),</span>
+</span><span id="line-11">        <span class="s2">"done"</span><span class="p">:</span> <span class="n">EmptyTask</span><span class="p">(</span><span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="s2">"pages"</span><span class="p">]),</span>
+</span><span id="line-12">    <span class="p">},</span>
+</span><span id="line-13"><span class="p">)</span>
+</span></code></pre></div>
+</div>
+<p>Define <code class="docutils literal notranslate"><span class="pre">fetch_page(*,</span> <span class="pre">loop)</span></code> in your task module. Read <code class="docutils literal notranslate"><span class="pre">loop.previous</span></code>
+to resume from the last result and return the new result. Define
+<code class="docutils literal notranslate"><span class="pre">is_last_page(*,</span> <span class="pre">loop)</span></code> to inspect <code class="docutils literal notranslate"><span class="pre">loop.result</span></code> and return whether to
+stop. Give the body exactly one terminal task. Omit <code class="docutils literal notranslate"><span class="pre">until</span></code> for a fixed
+number of iterations.</p>
+<p>In YAML, use <code class="docutils literal notranslate"><span class="pre">_target_:</span> <span class="pre">airflow_pydantic.TaskGroup</span></code> and the same <code class="docutils literal notranslate"><span class="pre">tasks</span></code>
+and <code class="docutils literal notranslate"><span class="pre">loop</span></code> keys. Render with <code class="docutils literal notranslate"><span class="pre">airflow_major_version=3</span></code> when deploying
+either retry policies or loops.</p>
+</section>
 <section id="how-to-render-deployable-python">
 <h2>How to render deployable Python<a class="headerlink" href="#how-to-render-deployable-python" title="Link to this heading" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#how-to-render-deployable-python'">¶</a></h2>
 <p>Render one DAG model and write the result:</p>
@@ -464,6 +522,8 @@ runner logs for your Airflow version.</p>
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#how-to-build-a-dag-in-python'" class="reference internal" href="#how-to-build-a-dag-in-python">How to build a DAG in Python</a></li>
+<li><a :data-current="activeSection === '#how-to-choose-retries-by-exception'" class="reference internal" href="#how-to-choose-retries-by-exception">How to choose retries by exception</a></li>
+<li><a :data-current="activeSection === '#how-to-repeat-a-group-until-a-condition-is-met'" class="reference internal" href="#how-to-repeat-a-group-until-a-condition-is-met">How to repeat a group until a condition is met</a></li>
 <li><a :data-current="activeSection === '#how-to-render-deployable-python'" class="reference internal" href="#how-to-render-deployable-python">How to render deployable Python</a></li>
 <li><a :data-current="activeSection === '#how-to-instantiate-models-in-memory'" class="reference internal" href="#how-to-instantiate-models-in-memory">How to instantiate models in memory</a></li>
 <li><a :data-current="activeSection === '#how-to-save-ssh-connection-options-on-a-host'" class="reference internal" href="#how-to-save-ssh-connection-options-on-a-host">How to save SSH connection options on a host</a></li>

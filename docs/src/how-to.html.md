@@ -30,6 +30,69 @@ dag = Dag(
 Task dictionary keys become `task_id` values when the DAG is rendered or
 instantiated. `dependencies` contains upstream task IDs.
 
+## How to choose retries by exception
+
+On Airflow 3.4, set `retry_policy` on a task or in `Dag.default_args`.
+For example, fail immediately on a permission error and allow up to two
+reschedules for a timeout:
+
+```python
+from airflow_pydantic import PythonTask
+
+fetch = PythonTask(
+    python_callable="my_project.jobs.fetch",
+    retries=3,
+    retry_policy={
+        "kind": "exception",
+        "rules": [
+            {"exception": "builtins.PermissionError", "action": "fail"},
+            {
+                "exception": "builtins.TimeoutError",
+                "action": "reschedule",
+                "retry_delay": 30,
+                "max_reschedules": 2,
+            },
+        ],
+    },
+)
+```
+
+Use `kind: chain` with a `policies` list to try policies in order.
+Reschedules do not consume Airflow retries. Set `max_reschedules`,
+`reschedule_timeout`, or both on each reschedule rule.
+
+## How to repeat a group until a condition is met
+
+Put a `TaskGroup` in `Dag.tasks`. Use the group key in dependencies to
+connect tasks before and after the group. Add `loop` on Airflow 3.4 to
+repeat its body:
+
+```python
+from airflow_pydantic import Dag, EmptyTask, PythonTask, TaskGroup
+
+dag = Dag(
+    dag_id="repeat-batch",
+    schedule=None,
+    tasks={
+        "pages": TaskGroup(
+            tasks={"fetch": PythonTask(python_callable="my_project.jobs.fetch_page")},
+            loop={"max_iterations": 10, "until": "my_project.jobs.is_last_page"},
+        ),
+        "done": EmptyTask(dependencies=["pages"]),
+    },
+)
+```
+
+Define `fetch_page(*, loop)` in your task module. Read `loop.previous`
+to resume from the last result and return the new result. Define
+`is_last_page(*, loop)` to inspect `loop.result` and return whether to
+stop. Give the body exactly one terminal task. Omit `until` for a fixed
+number of iterations.
+
+In YAML, use `_target_: airflow_pydantic.TaskGroup` and the same `tasks`
+and `loop` keys. Render with `airflow_major_version=3` when deploying
+either retry policies or loops.
+
 ## How to render deployable Python
 
 Render one DAG model and write the result:

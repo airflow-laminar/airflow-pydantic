@@ -80,7 +80,7 @@ Bases: [`DagArgs`](#airflow_pydantic.core.dag.DagArgs), `DagRenderMixin`, `DagIn
 
 The id of the DAG; must consist exclusively of alphanumeric characters, dashes, dots and underscores (all ASCII)
 
-#### *field* tasks *: dict[str, Annotated[[Task](#airflow_pydantic.core.task.Task), SerializeAsAny()]] | None* *[Optional]*
+#### *field* tasks *: dict[str, Annotated[[Task](#airflow_pydantic.core.task.Task) | TaskGroup, SerializeAsAny()]] | None* *[Optional]*
 
 List of tasks in the DAG
 
@@ -214,6 +214,10 @@ allow progressively longer waits between retries by using exponential backoff al
 
 maximum delay interval between retries
 
+#### *field* retry_policy *: Annotated[ExceptionRetryPolicy | ChainRetryPolicy, FieldInfo(annotation=NoneType, required=True, discriminator='kind')] | None* *= None*
+
+Airflow task retry policy
+
 #### *field* start_date *: Annotated[datetime | tuple[datetime, str], AfterValidator(func=\_datetime_or_datetime_and_timezone)] | None* *= None*
 
 The start_date for the task, determines the execution_date for the first task instance. The best practice is to have the start_date rounded to your DAG’s schedule_interval. Daily jobs have their start_date some day at 00:00:00, hourly jobs have their start_date at 00:00 of a specific hour. Note that Airflow simply looks at the latest execution_date and adds the schedule_interval to determine the next execution_date. It is also very important to note that different tasks’ dependencies need to line up in time. If task A depends on task B and their start_date are offset in a way that their execution_date don’t line up, A’s dependencies will never be met. If you are looking to delay a task, for example running a daily task at 2AM, look into the TimeSensor and TimeDeltaSensor. We advise against using dynamic start_date and recommend using fixed ones. Read the FAQ entry about start_date for more information.
@@ -300,9 +304,30 @@ The display name of the task which appears on the UI.
 
 Jinja template for mapped task instance labels (Airflow 2.9+).
 
+#### instantiate_kwargs() → dict[str, Any][[source]](../../_modules/airflow_pydantic/core/task.html.md#TaskArgs.instantiate_kwargs)
+
 ### airflow_pydantic.core.task.TaskModel
 
 alias of [`Task`](#airflow_pydantic.core.task.Task)
+
+### Task groups and loops
+
+`TaskGroup` appears in `Dag.tasks` and can contain tasks and nested groups.
+Its `task_id` defaults to its dictionary key. Dependencies resolve within
+the containing task dictionary, using the key before an explicit task ID.
+Plain groups are supported on Airflow 2
+and 3.
+
+`TaskLoop` accepts a positive `max_iterations` and an optional import path
+to a synchronous `until` callable. It creates an Airflow 3.4 loop with
+one terminal body task and a downstream gate.
+
+### Retry policies
+
+`retry_policy` accepts an `ExceptionRetryPolicy` (`kind: exception`) or
+a `ChainRetryPolicy` (`kind: chain`). Rules match dotted exception class
+paths. A chain evaluates its policies in order and uses the first decision
+other than `default`. Delay and timeout fields accept seconds or timedeltas.
 
 ## Operators
 
