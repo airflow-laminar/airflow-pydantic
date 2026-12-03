@@ -1,4 +1,5 @@
 import ast
+import keyword
 import os
 from logging import getLogger
 from pathlib import Path
@@ -28,11 +29,6 @@ class DagRenderMixin:
             raise ValueError("DAG must have a dag_id")
         imports: list[ast.ImportFrom] = []
         globals_: list[ast.stmt] = []
-        task_id_to_task_code: dict[str, ast.expr] = {}
-        task_key_to_task_id: dict[str, str] = {}
-        task_id_to_task_python_name: dict[str, str] = {}
-        task_id_to_task_dependencies: dict[str, list[tuple[str, str | None]]] = {}
-
         new_dag = ast.Module(body=[], type_ignores=[])
         # First, Prepare DAG kwargs
         # dag_kwargs = [ast.keyword("dag_id", ast.Constant(value=self.dag_id))]
@@ -63,36 +59,10 @@ class DagRenderMixin:
         dag_keywords = [ast.keyword(arg=k, value=v) for k, v in dag_args.items()]
 
         assert self.tasks is not None
-        for task_key, task in self.tasks.items():
-            task_imports, task_globals, task_code = task.render(
-                raw=True,
-                dag_from_context=True,
-                airflow_major_version=airflow_major_version,
-            )
-            imports.extend(task_imports)
-            globals_.extend(task_globals)
-
-            assert task.task_id is not None
-            # Ensure task_id is a valid Python identifier
-            task_python_name = _task_id_to_python_name(task_key)
-
-            # Add task code to dict
-            task_id_to_task_code[task.task_id] = task_code
-            task_key_to_task_id[task_key] = task.task_id
-            task_id_to_task_python_name[task.task_id] = task_python_name
-
-            # Grab dependencies and add them
-            if task.dependencies:
-                to_set: list[tuple[str, str | None]] = []
-                for dependency in task.dependencies:
-                    if isinstance(dependency, tuple):
-                        assert isinstance(dependency[0], str)
-                        dependency = (dependency[0], dependency[1])
-                    else:
-                        assert isinstance(dependency, str)
-                        dependency = (dependency, None)
-                    to_set.append(dependency)
-                task_id_to_task_dependencies[task.task_id] = to_set
+        bindings: dict[str, str] = {}
+        task_imports, task_globals, body = _render_tasks(self.tasks, airflow_major_version, bindings)
+        imports.extend(task_imports)
+        globals_.extend(task_globals)
 
         # Imports
         imports.append(ast.ImportFrom(module="airflow.models", names=[ast.alias(name="DAG")], level=0))
@@ -124,68 +94,13 @@ class DagRenderMixin:
                     optional_vars=ast.Name(id="dag", ctx=ast.Store(), col_offset=0),
                 )
             ],
-            body=[],
+            body=body or [ast.Expr(value=ast.Constant(value=...))],
         )
-
-        # Tasks
-        # dag_block.body.append(ast.Assign(targets=[ast.Name(id="dag", ctx=ast.Store())], value=dag_block.context_expr))
-        for task_id, task in task_id_to_task_code.items():
-            dag_block.body.append(
-                ast.Assign(
-                    targets=[ast.Name(id=task_id_to_task_python_name[task_id], ctx=ast.Store())],
-                    value=task,
-                )
-            )
-        if not task_id_to_task_code:
-            _log.warning("No tasks found in the DAG. Ensure that tasks are defined correctly.")
-            # Add an ellipsis to indicate no tasks
-            dag_block.body.append(ast.Expr(value=ast.Constant(value=...)))
-
-        # Handle task dependencies
-        for task_id, dependencies in task_id_to_task_dependencies.items():
-            for dependency in dependencies:
-                # Extract attribute accessor if it exists
-                dependency_unknown_id, accessor = dependency
-
-                # NOTE: this should have already been validated in the DAG, but do again here for safety
-                if dependency_unknown_id not in task_id_to_task_python_name:
-                    # It is not a task id, maybe its a task key
-                    if dependency_unknown_id not in task_key_to_task_id:
-                        # It is not a task id and not a task key, raise
-                        raise ValueError(f"Task Dependency not found for task {task_id}: {dependency_unknown_id}")
-                    else:
-                        dependency_task_id = task_key_to_task_id[dependency_unknown_id]
-                else:
-                    dependency_task_id = dependency_unknown_id
-
-                # Get python name from task id
-                dependency_python_name = task_id_to_task_python_name[dependency_task_id]
-                assert dependency_python_name.isidentifier()
-
-                if dependency_task_id not in task_id_to_task_code:
-                    raise ValueError(f"Task Dependency not found for task {task_id}: {dependency_task_id}")
-
-                if accessor:
-                    # Access attribute `accessor` of the dependency task
-                    dependency_ast: ast.expr = ast.Attribute(
-                        value=ast.Name(id=dependency_python_name, ctx=ast.Load()),
-                        attr=accessor,
-                        ctx=ast.Load(),
-                    )
-                else:
-                    dependency_ast = ast.Name(id=dependency_python_name)
-                dag_block.body.append(
-                    ast.Expr(
-                        value=ast.BinOp(
-                            left=dependency_ast,
-                            op=ast.RShift(),
-                            right=ast.Name(id=task_id_to_task_python_name[task_id], ctx=ast.Load()),
-                        )
-                    )
-                )
 
         # Append dag with statement to body
         new_dag.body.append(dag_block)
+
+        _assign_python_names(new_dag, bindings)
 
         # Fix missing locations
         ast.fix_missing_locations(new_dag)
@@ -231,3 +146,109 @@ class DagRenderMixin:
             _log.debug("Debug output file path: %s", out)
             out.write_text(ret)
         return ret
+
+
+def _assign_python_names(module: ast.Module, bindings: dict[str, str]):
+    # Preserve task names when possible, while keeping them separate from imports,
+    # generated helper functions, the DAG variable, and other task/group bindings.
+    used = {"dag"}
+    references: list[tuple[ast.Name | ast.FunctionDef, str]] = []
+    for node in ast.walk(module):
+        if isinstance(node, ast.alias):
+            used.add(node.asname or node.name)
+        elif isinstance(node, (ast.Name, ast.FunctionDef)):
+            symbol = node.id if isinstance(node, ast.Name) else node.name
+            if symbol in bindings:
+                references.append((node, symbol))
+            else:
+                used.add(symbol)
+    names = {}
+    for symbol, preferred in bindings.items():
+        candidate = preferred
+        suffix = 1
+        while candidate in used or keyword.iskeyword(candidate):
+            candidate = f"{preferred}_{suffix}"
+            suffix += 1
+        used.add(candidate)
+        names[symbol] = candidate
+    for node, symbol in references:
+        if isinstance(node, ast.Name):
+            node.id = names[symbol]
+        else:
+            node.name = names[symbol]
+
+
+def _render_tasks(tasks, airflow_major_version, bindings, *, in_group=False):
+    from ..task_group import TaskGroup
+
+    imports = []
+    globals_ = []
+    body = []
+    names = {}
+    ids = {}
+    for key, task in tasks.items():
+        task_id = task.task_id or key
+        if task_id in ids:
+            raise ValueError(f"Duplicate task_id found: {task_id}. Task IDs must be unique within a group.")
+        prefix = "_group_" if isinstance(task, TaskGroup) else "_task_" if in_group else ""
+        name = f"@{len(bindings)}"
+        bindings[name] = _task_id_to_python_name(prefix + key)
+        names[key] = name
+        ids[task_id] = name
+
+        if isinstance(task, TaskGroup):
+            group_imports, group_globals, statement, task_code = _render_task_group(task, task_id, name, airflow_major_version, bindings)
+            imports.extend(group_imports)
+            globals_.extend(group_globals)
+            body.append(statement)
+        else:
+            if task.task_id is None:
+                task = task.model_copy(update={"task_id": key})
+            task_imports, task_globals, task_code = task.render(raw=True, dag_from_context=True, airflow_major_version=airflow_major_version)
+            imports.extend(task_imports)
+            globals_.extend(task_globals)
+        body.append(ast.Assign(targets=[ast.Name(id=name, ctx=ast.Store())], value=task_code))
+
+    upstream_names = ids | names
+    for key, task in tasks.items():
+        for dependency in task.dependencies or []:
+            dep, attr = dependency if isinstance(dependency, tuple) else (dependency, None)
+            upstream_name = upstream_names.get(dep)
+            if upstream_name is None:
+                raise ValueError(f"Task Dependency not found for task {task.task_id or key}: {dep}")
+            upstream: ast.expr = ast.Name(id=upstream_name, ctx=ast.Load())
+            if attr:
+                upstream = ast.Attribute(value=upstream, attr=attr, ctx=ast.Load())
+            body.append(ast.Expr(value=ast.BinOp(left=upstream, op=ast.RShift(), right=ast.Name(id=names[key], ctx=ast.Load()))))
+    return imports, globals_, body
+
+
+def _render_task_group(group, task_id, name, airflow_major_version, bindings):
+    imports, globals_, body = _render_tasks(group.tasks, airflow_major_version, bindings, in_group=True)
+    module = "airflow.sdk" if airflow_major_version == 3 else "airflow.decorators"
+    imports.append(ast.ImportFrom(module=module, names=[ast.alias(name="task_group")], level=0))
+    decorator = ast.Call(
+        func=ast.Name(id="task_group"),
+        args=[],
+        keywords=[
+            ast.keyword(arg="group_id", value=ast.Constant(value=task_id)),
+            ast.keyword(arg="tooltip", value=ast.Constant(value=group.tooltip)),
+        ],
+    )
+    statement = ast.FunctionDef(
+        name=name,
+        args=ast.arguments(posonlyargs=[], args=[], kwonlyargs=[], kw_defaults=[], defaults=[]),
+        body=body,
+        decorator_list=[decorator],
+    )
+    factory = ast.Name(id=name)
+    if group.loop is None:
+        return imports, globals_, statement, ast.Call(func=factory, args=[], keywords=[])
+    if airflow_major_version < 3:
+        raise ValueError("Task loops require Airflow 3.4")
+    keywords = [ast.keyword(arg="max_iterations", value=ast.Constant(value=group.loop.max_iterations))]
+    if group.loop.until is not None:
+        until_imports, until = _get_parts_from_value("until", group.loop.until, airflow_major_version=airflow_major_version)
+        imports.extend(until_imports)
+        keywords.append(ast.keyword(arg="until", value=until))
+    return imports, globals_, statement, ast.Call(func=ast.Attribute(value=factory, attr="loop"), args=[], keywords=keywords)

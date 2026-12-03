@@ -21,6 +21,7 @@ from ...utils import (
     TriggerRule,
     Variable,
 )
+from ..retry import ChainRetryPolicy, ExceptionRetryPolicy
 
 __all__ = ("RenderedCode",)
 
@@ -191,8 +192,43 @@ def _is_implicit_ssh_config_key_file(ssh_hook, key_file: str) -> bool:
     return any(str(Path(identity_file).expanduser()) == str(Path(key_file).expanduser()) for identity_file in identity_files)
 
 
+def _render_retry_policy(policy):
+    imports = [ast.ImportFrom(module="airflow.sdk", names=[ast.alias(name=type(policy).__name__)], level=0)]
+    if isinstance(policy, ChainRetryPolicy):
+        kwargs = {"policies": policy.policies}
+    elif isinstance(policy, ExceptionRetryPolicy):
+        kwargs = {"rules": policy.rules, "default": policy.default}
+    else:
+        kwargs = policy.model_dump(exclude_none=True)
+
+    keywords = []
+    for key, value in kwargs.items():
+        if key in ("action", "default"):
+            imports.append(ast.ImportFrom(module="airflow.sdk", names=[ast.alias(name="RetryAction")], level=0))
+            expr = ast.Call(func=ast.Name(id="RetryAction"), args=[ast.Constant(value=value)], keywords=[])
+        elif key in ("rules", "policies"):
+            elements = []
+            for item in value:
+                item_imports, item_expr = _render_retry_policy(item)
+                imports.extend(item_imports)
+                elements.append(item_expr)
+            expr = ast.List(elts=elements, ctx=ast.Load())
+        else:
+            value_imports, expr = _get_parts_from_value(key, value, airflow_major_version=3)
+            imports.extend(value_imports)
+        keywords.append(ast.keyword(arg=key, value=expr))
+    return imports, ast.Call(func=ast.Name(id=type(policy).__name__), args=[], keywords=keywords)
+
+
 def _get_parts_from_value(key, value, model_ref: BaseModel | None = None, airflow_major_version: int = 2) -> tuple[list[ast.ImportFrom], ast.expr]:
     from airflow_pydantic import Host, Port
+
+    if key == "retry_policy" and model_ref is not None:
+        policy = getattr(model_ref, key)
+        if isinstance(policy, (ChainRetryPolicy, ExceptionRetryPolicy)):
+            if airflow_major_version < 3:
+                raise ValueError("Retry policies require Airflow 3.4")
+            return _render_retry_policy(policy)
 
     imports: list[ast.ImportFrom] = []
 
@@ -227,6 +263,7 @@ def _get_parts_from_value(key, value, model_ref: BaseModel | None = None, airflo
         "ssh_hook",
         "python_callable",
         "output_processor",
+        "until",
         "on_failure_callback",
         "on_execute_callback",
         "on_retry_callback",

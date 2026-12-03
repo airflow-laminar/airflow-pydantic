@@ -13,7 +13,10 @@ class TaskInstantiateMixin:
     def instantiate(self: "Task", **kwargs):
         if not self.task_id:
             raise ValueError("task_id must be set to instantiate a task")
-        args = {**self.model_dump(exclude_unset=True, exclude=["type_", "operator", "dependencies"]), **kwargs}
+        args = self.instantiate_kwargs()
+        for field in ("operator", "dependencies"):
+            args.pop(field, None)
+        args.update(kwargs)
 
         # Handle Conversions
         if "pool" in args:

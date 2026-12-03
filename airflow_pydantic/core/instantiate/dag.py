@@ -72,46 +72,21 @@ class DagInstantiateMixin:
                 schedule = self.schedule.instance()
             else:
                 schedule = self.schedule
+            dag_options = self.model_dump(exclude_unset=True, exclude=["type_", "schedule", "tasks", "dag_id", "enabled"])
+            if self.default_args is not None:
+                dag_options["default_args"] = self.default_args.instantiate_kwargs()
             dag_instance = AirflowDAG(
                 dag_id=self.dag_id,
                 schedule=cast(Any, schedule),
-                **self.model_dump(exclude_unset=True, exclude=["type_", "schedule", "tasks", "dag_id", "enabled"]),
+                **dag_options,
                 **kwargs,
             )
 
         assert self.tasks is not None
-        task_instances = {}
-
         with dag_instance:
-            _log.info("Available tasks: %s\nInstantiating tasks for DAG: %s", list(self.tasks.keys()), self.dag_id)
-            # first pass, instantiate all
-            for task_id, task in self.tasks.items():
-                if not task_id:
-                    raise ValueError("task_id must be set to instantiate a task")
-                if task_id in task_instances:
-                    raise ValueError(f"Duplicate task_id found: {task_id}. Task IDs must be unique within a DAG.")
-
-                _log.info(
-                    "Instantiating task: %s\nTask args: %s",
-                    task_id,
-                    task.model_dump(exclude_unset=True, exclude=["type_", "operator", "dependencies"]),
-                )
-                task_instances[task_id] = task.instantiate(dag=dag_instance, **kwargs)
-
-            # second pass, set dependencies
-            for task_id, task in self.tasks.items():
-                if task.dependencies:
-                    for dep in task.dependencies:
-                        if isinstance(dep, tuple):
-                            dep, attr = dep
-                            _log.info("Setting dependency: %s.%s >> %s", dep, attr, task_id)
-                            assert isinstance(dep, str)
-                            getattr(task_instances[dep], attr) >> task_instances[task_id]
-                        else:
-                            _log.info("Setting dependency: %s >> %s", dep, task_id)
-                            assert isinstance(dep, str)
-                            task_instances[dep] >> task_instances[task_id]
-            return dag_instance
+            _log.info("Available tasks: %s\nInstantiating tasks for DAG: %s", list(self.tasks), self.dag_id)
+            _instantiate_tasks(self.tasks, dag=dag_instance, **kwargs)
+        return dag_instance
 
     def __enter__(self: "Dag"):
         """
@@ -127,3 +102,28 @@ class DagInstantiateMixin:
         if exc_type is not None:
             _log.error("An error occurred during DAG instantiation: %s", exc_value)
         return False
+
+
+def _instantiate_tasks(tasks, **kwargs):
+    instances = {}
+    task_ids = set()
+    for key, task in tasks.items():
+        if not key:
+            raise ValueError("task_id must be set to instantiate a task")
+        if task.task_id is None:
+            task = task.model_copy(update={"task_id": key})
+        if task.task_id in task_ids:
+            raise ValueError(f"Duplicate task_id found: {task.task_id}. Task IDs must be unique within a group.")
+        task_ids.add(task.task_id)
+        instances[key] = task.instantiate(**kwargs)
+
+    upstream_nodes = {task.task_id or key: instances[key] for key, task in tasks.items()} | instances
+    for key, task in tasks.items():
+        for dependency in task.dependencies or []:
+            dep, attr = dependency if isinstance(dependency, tuple) else (dependency, None)
+            if dep not in upstream_nodes:
+                raise ValueError(f"Task Dependency not found for task {task.task_id or key}: {dep}")
+            upstream = upstream_nodes[dep]
+            if attr:
+                upstream = getattr(upstream, attr)
+            upstream >> instances[key]

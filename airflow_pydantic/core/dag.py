@@ -12,6 +12,7 @@ from .base import BaseModel
 from .instantiate import DagInstantiateMixin
 from .render import DagRenderMixin
 from .task import Task, TaskArgs
+from .task_group import TaskGroup
 
 __all__ = (
     "Dag",
@@ -173,7 +174,7 @@ class Dag(DagArgs, DagRenderMixin, DagInstantiateMixin, validate_assignment=True
     dag_id: str | None = Field(
         default=None, description="The id of the DAG; must consist exclusively of alphanumeric characters, dashes, dots and underscores (all ASCII)"
     )
-    tasks: dict[str, SerializeAsAny[Task]] | None = Field(default_factory=dict, description="List of tasks in the DAG")
+    tasks: dict[str, SerializeAsAny[Task | TaskGroup]] | None = Field(default_factory=dict, description="List of tasks in the DAG")
 
     # TODO: Validate all task dependencies exist
 
