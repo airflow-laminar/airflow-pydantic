@@ -65,7 +65,7 @@ airflow = [
     "apache-airflow-providers-standard",
 ]
 airflow3 = [
-    "apache-airflow>=3,<3.4",
+    "apache-airflow>=3,<3.5",
     "apache-airflow-providers-smtp",
     "apache-airflow-providers-ssh",
     "apache-airflow-providers-standard",
@@ -79,7 +79,7 @@ laminar = [
     "airflow-supervisor>=1.10.3",
     "supervisor-pydantic",
     # Airflow
-    "apache-airflow>=2.8,<3.4",
+    "apache-airflow>=2.8,<3.5",
     "apache-airflow-providers-smtp",
     "apache-airflow-providers-ssh",
     "apache-airflow-providers-standard",
