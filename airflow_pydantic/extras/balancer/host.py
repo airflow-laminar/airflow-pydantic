@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field, JsonValue, field_validator
 
 from ...core import BaseModel
-from ...utils import Pool, Variable
+from ...utils import Downtime, Pool, Variable
 
 if TYPE_CHECKING:
     from airflow_pydantic.airflow import SSHHook
@@ -40,6 +40,8 @@ class Host(BaseModel):
     queues: list[str] = Field(default_factory=list)
 
     tags: list[str] = Field(default_factory=list)
+
+    downtime: list[Downtime] = Field(default_factory=list, description="Recurring windows when the host is expected to be unavailable")
 
     @field_validator("ssh_hook_args", mode="before")
     @classmethod

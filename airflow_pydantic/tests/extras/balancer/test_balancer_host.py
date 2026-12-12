@@ -43,8 +43,8 @@ class TestConfig:
         hook.assert_called_once_with(remote_host="test.local", **options)
 
     def test_yaml_host_options_reach_rendered_and_instantiated_ssh_task(self):
-        from hydra.utils import instantiate
-        from omegaconf import OmegaConf
+        instantiate = pytest.importorskip("hydra.utils").instantiate
+        OmegaConf = pytest.importorskip("omegaconf").OmegaConf
 
         from airflow_pydantic import Dag, SSHTask
         from airflow_pydantic.migration import _airflow_3
