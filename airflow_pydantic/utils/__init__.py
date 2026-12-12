@@ -7,6 +7,7 @@ from pkn.pydantic import (
 
 from .bash import *
 from .common import *
+from .downtime import *
 from .env import *
 from .host import *
 from .names import *

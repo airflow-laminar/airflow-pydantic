@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from fnmatch import fnmatch
 from logging import getLogger
 from pathlib import Path
 from random import choice
@@ -7,7 +8,7 @@ from typing import cast
 from pydantic import Field, model_validator
 
 from ...core import BaseModel
-from ...utils import Pool, Variable
+from ...utils import Downtime, Pool, Variable
 from .host import Host
 from .pool_manager import PoolManagerConfiguration
 from .port import Port
@@ -49,6 +50,9 @@ class BalancerConfiguration(BaseModel):
 
     # centrally reconcile pools from a generated task
     pool_manager: PoolManagerConfiguration = Field(default_factory=PoolManagerConfiguration)
+
+    # downtime windows applied to every host with a tag matching the key (fnmatch)
+    downtime: dict[str, list[Downtime]] = Field(default_factory=dict)
 
     @property
     def all_hosts(self):
@@ -93,6 +97,10 @@ class BalancerConfiguration(BaseModel):
                 host.key_file = self.default_key_file
             if not host.size:
                 host.size = self.default_size
+
+            windows = [window for pattern, entries in self.downtime.items() if any(fnmatch(tag, pattern) for tag in host.tags) for window in entries]
+            if any(window not in host.downtime for window in windows):
+                host.downtime = [*host.downtime, *(window for window in windows if window not in host.downtime)]
 
         # Handle ports
         _used_ports = set()

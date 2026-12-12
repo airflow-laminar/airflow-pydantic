@@ -191,8 +191,20 @@ by `SSHHook` when the hook is constructed.
 Hosts selected for a single mapped SSH task must share credentials and
 `ssh_hook_args`; only the remote host varies across mapped instances.
 
+`Host.downtime` lists `Downtime` windows. `BalancerConfiguration.downtime` maps
+tag patterns to windows and merges them into each matching host during
+validation. A cron window starts at each fire time in `timezone` and lasts
+`duration`; cron expressions support `#` (nth weekday) and `L`. A days window
+runs from `start` to `end` local time on each listed weekday and ends the next
+day when `end` is earlier than `start`. Windows include their start and exclude
+their end.
+
 ```{eval-rst}
 .. automodule:: airflow_pydantic.utils.host
+   :members:
+   :undoc-members:
+
+.. automodule:: airflow_pydantic.utils.downtime
    :members:
    :undoc-members:
 
