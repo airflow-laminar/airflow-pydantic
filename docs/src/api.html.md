@@ -1684,9 +1684,61 @@ by `SSHHook` when the hook is constructed.
 Hosts selected for a single mapped SSH task must share credentials and
 `ssh_hook_args`; only the remote host varies across mapped instances.
 
+`Host.downtime` lists `Downtime` windows. `BalancerConfiguration.downtime` maps
+tag patterns to windows and merges them into each matching host during
+validation. A cron window starts at each fire time in `timezone` and lasts
+`duration`; cron expressions support `#` (nth weekday) and `L`. A days window
+runs from `start` to `end` local time on each listed weekday and ends the next
+day when `end` is earlier than `start`. Windows include their start and exclude
+their end.
+
 <a id="module-airflow_pydantic.utils.host"></a>
 
 ### airflow_pydantic.utils.host.ping(host, , local=True) → Callable[[source]](../../_modules/airflow_pydantic/utils/host.html.md#ping)
+
+<a id="module-airflow_pydantic.utils.downtime"></a>
+
+### *pydantic model* airflow_pydantic.utils.downtime.Downtime[[source]](../../_modules/airflow_pydantic/utils/downtime.html.md#Downtime)
+
+Bases: [`BaseModel`](#airflow_pydantic.core.base.BaseModel)
+
+A recurring window during which a host is expected to be unavailable, such as a scheduled reboot.
+
+Set either `cron` and `duration`, or `days`, `start`, and `end`.
+
+#### *field* cron *: str | None* *= None*
+
+Cron expression for the window start, evaluated in timezone; supports # and L
+
+#### *field* duration *: timedelta | None* *= None*
+
+Window length after each cron fire
+
+#### *field* days *: list[Literal['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']] | None* *= None*
+
+Weekdays on which the window starts
+
+#### *field* start *: time | None* *= None*
+
+Local start time on each of days
+
+#### *field* end *: time | None* *= None*
+
+Local end time; earlier than start means the window ends the next day
+
+#### *field* timezone *: str* *= 'UTC'*
+
+IANA timezone for cron, start, and end
+
+#### current(at: datetime | None = None) → tuple[datetime, datetime] | None[[source]](../../_modules/airflow_pydantic/utils/downtime.html.md#Downtime.current)
+
+Return the UTC start and end of the window containing `at` (default: now), or None.
+
+#### active(at: datetime | None = None) → bool[[source]](../../_modules/airflow_pydantic/utils/downtime.html.md#Downtime.active)
+
+### airflow_pydantic.utils.downtime.current_downtime(downtime: Sequence[[Downtime](#airflow_pydantic.utils.downtime.Downtime)], at: datetime | None = None) → tuple[datetime, datetime] | None[[source]](../../_modules/airflow_pydantic/utils/downtime.html.md#current_downtime)
+
+Return the active window that ends last among `downtime`, or None.
 
 <a id="module-airflow_pydantic.extras.balancer.host"></a>
 
@@ -1715,6 +1767,10 @@ Default SSHHook arguments; call-time arguments take precedence
 #### *field* queues *: list[str]* *[Optional]*
 
 #### *field* tags *: list[str]* *[Optional]*
+
+#### *field* downtime *: list[[Downtime](#airflow_pydantic.utils.downtime.Downtime)]* *[Optional]*
+
+Recurring windows when the host is expected to be unavailable
 
 #### override(\*\*kwargs) → [Host](#airflow_pydantic.extras.balancer.host.Host)[[source]](../../_modules/airflow_pydantic/extras/balancer/host.html.md#Host.override)
 

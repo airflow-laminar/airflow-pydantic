@@ -199,6 +199,40 @@ hostname labels are omitted because that version does not support named mapping.
 Source generated without an installed Airflow package uses the named-mapping
 default and requires Airflow 2.9+ when loaded.
 
+## How to declare host downtime windows
+
+Record scheduled reboots or maintenance on a host, or on every host with a
+matching tag. A window is either a cron start with a duration, or weekdays with
+local start and end times:
+
+```yaml
+_target_: airflow_pydantic.BalancerConfiguration
+hosts:
+  - name: uat-host-1.example.com
+    tags: [uat, uat-supervisor]
+    downtime:
+      - days: [sat]
+        start: "05:00"
+        end: "05:30"
+        timezone: America/New_York
+downtime:
+  "prod*":
+    # first Sunday of each month, 01:15 UTC, for two hours
+    - cron: "15 1 * * 0#1"
+      duration: "02:00:00"
+```
+
+Tag keys use shell-style patterns. Validation adds each matching tag window to
+the host's `downtime`, so hosts returned by host queries carry the full schedule.
+Check a window in code with `Downtime.active()`, or find the active window across
+several with `current_downtime()`:
+
+```python
+from airflow_pydantic import current_downtime
+
+window = current_downtime(host.downtime)  # (start, end) in UTC, or None
+```
+
 ## How to use sensors and branching
 
 Mix sensors and operators in one task mapping:
