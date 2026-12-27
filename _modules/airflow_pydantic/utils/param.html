@@ -245,45 +245,40 @@
 </span><span id="line-83">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
 </span><span id="line-84">            <span class="k">return</span> <span class="s2">"object"</span>
 </span><span id="line-85">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-</span><span id="line-86">            <span class="k">try</span><span class="p">:</span>
-</span><span id="line-87">                <span class="k">if</span> <span class="n">get_origin</span><span class="p">(</span><span class="n">typ_</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span id="line-88">                    <span class="c1"># Handle generic dict types</span>
-</span><span id="line-89">                    <span class="k">return</span> <span class="s2">"object"</span>
-</span><span id="line-90">                <span class="k">if</span> <span class="n">get_origin</span><span class="p">(</span><span class="n">typ_</span><span class="p">)</span> <span class="ow">is</span> <span class="nb">list</span><span class="p">:</span>
-</span><span id="line-91">                    <span class="c1"># Handle generic list types</span>
-</span><span id="line-92">                    <span class="k">return</span> <span class="s2">"array"</span>
-</span><span id="line-93">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span id="line-94">                <span class="c1"># Ignore and return None</span>
-</span><span id="line-95">                <span class="o">...</span>
-</span><span id="line-96">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-97">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span id="line-98">            <span class="k">return</span> <span class="s2">"boolean"</span>
-</span><span id="line-99">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="line-100">            <span class="k">return</span> <span class="s2">"string"</span>
-</span><span id="line-101">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-</span><span id="line-102">            <span class="k">return</span> <span class="s2">"integer"</span>
-</span><span id="line-103">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+</span><span id="line-86">            <span class="n">origin</span> <span class="o">=</span> <span class="n">get_origin</span><span class="p">(</span><span class="n">typ_</span><span class="p">)</span>
+</span><span id="line-87">            <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span id="line-88">                <span class="k">return</span> <span class="s2">"object"</span>
+</span><span id="line-89">            <span class="k">if</span> <span class="n">origin</span> <span class="ow">is</span> <span class="nb">list</span><span class="p">:</span>
+</span><span id="line-90">                <span class="k">return</span> <span class="s2">"array"</span>
+</span><span id="line-91">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-92">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+</span><span id="line-93">            <span class="k">return</span> <span class="s2">"boolean"</span>
+</span><span id="line-94">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span id="line-95">            <span class="k">return</span> <span class="s2">"string"</span>
+</span><span id="line-96">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+</span><span id="line-97">            <span class="k">return</span> <span class="s2">"integer"</span>
+</span><span id="line-98">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">float</span><span class="p">):</span>
+</span><span id="line-99">            <span class="k">return</span> <span class="s2">"number"</span>
+</span><span id="line-100">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span id="line-101">            <span class="k">return</span> <span class="s2">"array"</span>
+</span><span id="line-102">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
+</span><span id="line-103">            <span class="c1"># epoch</span>
 </span><span id="line-104">            <span class="k">return</span> <span class="s2">"number"</span>
-</span><span id="line-105">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span id="line-106">            <span class="k">return</span> <span class="s2">"array"</span>
-</span><span id="line-107">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
-</span><span id="line-108">            <span class="c1"># epoch</span>
-</span><span id="line-109">            <span class="k">return</span> <span class="s2">"number"</span>
-</span><span id="line-110">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">):</span>
-</span><span id="line-111">            <span class="c1"># seconds</span>
-</span><span id="line-112">            <span class="k">return</span> <span class="s2">"number"</span>
-</span><span id="line-113">        <span class="k">if</span> <span class="n">typ_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-114">            <span class="k">return</span> <span class="s2">"null"</span>
-</span><span id="line-115">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="p">(</span><span class="n">FunctionType</span><span class="p">,</span> <span class="n">MethodType</span><span class="p">)):</span>
-</span><span id="line-116">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-117">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">BaseModel</span><span class="p">):</span>
-</span><span id="line-118">            <span class="k">return</span> <span class="s2">"object"</span>
-</span><span id="line-119">        <span class="c1"># Can't resolve</span>
-</span><span id="line-120">        <span class="k">return</span> <span class="kc">None</span></div>
+</span><span id="line-105">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">):</span>
+</span><span id="line-106">            <span class="c1"># seconds</span>
+</span><span id="line-107">            <span class="k">return</span> <span class="s2">"number"</span>
+</span><span id="line-108">        <span class="k">if</span> <span class="n">typ_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-109">            <span class="k">return</span> <span class="s2">"null"</span>
+</span><span id="line-110">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="p">(</span><span class="n">FunctionType</span><span class="p">,</span> <span class="n">MethodType</span><span class="p">)):</span>
+</span><span id="line-111">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-112">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">typ_</span><span class="p">,</span> <span class="n">BaseModel</span><span class="p">):</span>
+</span><span id="line-113">            <span class="k">return</span> <span class="s2">"object"</span>
+</span><span id="line-114">        <span class="c1"># Can't resolve</span>
+</span><span id="line-115">        <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span id="line-121">
-</span><span id="line-122">
-</span><span id="line-123"><span class="n">Param</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">BaseParam</span><span class="p">,</span> <span class="n">ParamType</span><span class="p">]</span>
+</span><span id="line-116">
+</span><span id="line-117">
+</span><span id="line-118"><span class="n">Param</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">BaseParam</span><span class="p">,</span> <span class="n">ParamType</span><span class="p">]</span>
 </span></code></pre></div>
     </div></div>
           </main>

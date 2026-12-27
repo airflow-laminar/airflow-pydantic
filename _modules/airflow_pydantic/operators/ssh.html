@@ -179,7 +179,7 @@
 </span><span id="line-19">    <span class="s2">"SSHTaskArgs"</span><span class="p">,</span>
 </span><span id="line-20"><span class="p">)</span>
 </span><span id="line-21">
-</span><span id="line-22"><span class="n">_log</span> <span class="o">=</span> <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span id="line-22"><span class="n">_logger</span> <span class="o">=</span> <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 </span><span id="line-23">
 </span><span id="line-24">
 <div class="viewcode-block" id="SSHTaskArgs">
@@ -310,8 +310,8 @@
 </span><span id="line-148">
 </span><span id="line-149">                <span class="k">try</span><span class="p">:</span>
 </span><span id="line-150">                    <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook_foo"</span><span class="p">]()</span>
-</span><span id="line-151">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span id="line-152">                    <span class="c1"># Skip, might only run in situ</span>
+</span><span id="line-151">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span id="line-152">                    <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"SSH hook factory unavailable outside Airflow"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="line-153">                    <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-154">
 </span><span id="line-155">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ssh_hook</span><span class="p">,</span> <span class="p">(</span><span class="n">FunctionType</span><span class="p">,</span> <span class="n">MethodType</span><span class="p">)):</span>
@@ -320,8 +320,8 @@
 </span><span id="line-158">
 </span><span id="line-159">                <span class="k">try</span><span class="p">:</span>
 </span><span id="line-160">                    <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook"</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook_foo"</span><span class="p">]()</span>
-</span><span id="line-161">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span id="line-162">                    <span class="c1"># Skip, might only run in situ</span>
+</span><span id="line-161">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+</span><span id="line-162">                    <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"SSH hook factory unavailable outside Airflow"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="line-163">                    <span class="n">data</span><span class="p">[</span><span class="s2">"ssh_hook"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-164">        <span class="k">return</span> <span class="n">data</span>
 </span><span id="line-165">
@@ -336,9 +336,9 @@
 </span><span id="line-174">                <span class="k">try</span><span class="p">:</span>
 </span><span id="line-175">                    <span class="c1"># If it's a callable, we need to call it to get the SSHHook instance</span>
 </span><span id="line-176">                    <span class="n">v</span> <span class="o">=</span> <span class="n">v</span><span class="p">()</span>
-</span><span id="line-177">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span id="line-177">                <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
 </span><span id="line-178">                    <span class="c1"># Skip, might only run in situ</span>
-</span><span id="line-179">                    <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Failed to call ssh_hook callable: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+</span><span id="line-179">                    <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Failed to call SSH hook factory"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="line-180">                    <span class="n">v</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-181">
 </span><span id="line-182">            <span class="k">try</span><span class="p">:</span>
@@ -348,9 +348,9 @@
 </span><span id="line-186">                    <span class="n">v</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">execute</span><span class="p">()</span><span class="o">.</span><span class="n">hook</span><span class="p">()</span>
 </span><span id="line-187">                <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="p">(</span><span class="n">Host</span><span class="p">,)):</span>
 </span><span id="line-188">                    <span class="n">v</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">hook</span><span class="p">()</span>
-</span><span id="line-189">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span id="line-189">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
 </span><span id="line-190">                <span class="c1"># Skip, might only run in situ</span>
-</span><span id="line-191">                <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Failed to execute BalancerHostQueryConfiguration or Host: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+</span><span id="line-191">                <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Failed to resolve SSH hook from balancer or host"</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="line-192">                <span class="n">v</span> <span class="o">=</span> <span class="kc">None</span>
 </span><span id="line-193">
 </span><span id="line-194">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
@@ -384,7 +384,7 @@
 </span><span id="line-219">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
 </span><span id="line-220">            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"operator must be 'airflow.providers.ssh.operators.ssh.SSHOperator', got: </span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span><span id="line-221">        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">_AirflowPydanticMarker</span><span class="p">):</span>
-</span><span id="line-222">            <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"SSHOperator is a marker class, returning as is"</span><span class="p">)</span>
+</span><span id="line-222">            <span class="n">_logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"SSHOperator is a marker class, returning as is"</span><span class="p">)</span>
 </span><span id="line-223">            <span class="k">return</span> <span class="n">v</span>
 </span><span id="line-224">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="n">SSHOperator</span><span class="p">):</span>
 </span><span id="line-225">            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"operator must be 'airflow.providers.ssh.operators.ssh.SSHOperator', got: </span><span class="si">{</span><span class="n">v</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>

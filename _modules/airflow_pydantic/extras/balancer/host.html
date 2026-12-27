@@ -173,7 +173,7 @@
 </span><span id="line-13">
 </span><span id="line-14"><span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Host"</span><span class="p">,)</span>
 </span><span id="line-15">
-</span><span id="line-16"><span class="n">_log</span> <span class="o">=</span> <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+</span><span id="line-16"><span class="n">_logger</span> <span class="o">=</span> <span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 </span><span id="line-17">
 </span><span id="line-18"><span class="c1"># Stand-in for a Variable password that cannot be resolved offline. Rendering always</span>
 </span><span id="line-19"><span class="c1"># replaces it with a Variable.get call, so it must never reach a generated DAG.</span>
@@ -245,10 +245,10 @@
 </span><span id="line-78">                <span class="k">return</span> <span class="n">_hook</span><span class="p">(</span><span class="n">remote_host</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">username</span><span class="o">=</span><span class="n">username</span><span class="p">,</span> <span class="n">password</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">password</span><span class="p">)</span>
 </span><span id="line-79">            <span class="k">try</span><span class="p">:</span>
 </span><span id="line-80">                <span class="n">password</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">password</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
-</span><span id="line-81">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span id="line-81">            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
 </span><span id="line-82">                <span class="c1"># No Airflow metadata database available, e.g. when generating DAG files offline.</span>
 </span><span id="line-83">                <span class="c1"># Rendering rewrites this into a Variable.get call, so the value itself is unused.</span>
-</span><span id="line-84">                <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Could not resolve variable </span><span class="si">%s</span><span class="s2">, falling back to an unresolved password"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">password</span><span class="o">.</span><span class="n">key</span><span class="p">)</span>
+</span><span id="line-84">                <span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Could not resolve Airflow variable </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">password</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">exc_info</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="line-85">                <span class="n">password</span> <span class="o">=</span> <span class="n">UNRESOLVED_PASSWORD</span>
 </span><span id="line-86">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
 </span><span id="line-87">                <span class="c1"># TODO</span>
