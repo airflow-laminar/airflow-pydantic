@@ -83,16 +83,11 @@ class ParamType:
         if isinstance(typ_, dict):
             return "object"
         if not isinstance(typ_, type):
-            try:
-                if get_origin(typ_) is dict:
-                    # Handle generic dict types
-                    return "object"
-                if get_origin(typ_) is list:
-                    # Handle generic list types
-                    return "array"
-            except Exception:  # noqa: BLE001
-                # Ignore and return None
-                ...
+            origin = get_origin(typ_)
+            if origin is dict:
+                return "object"
+            if origin is list:
+                return "array"
             return None
         if issubclass(typ_, bool):
             return "boolean"

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 __all__ = ("Host",)
 
-_log = getLogger(__name__)
+_logger = getLogger(__name__)
 
 # Stand-in for a Variable password that cannot be resolved offline. Rendering always
 # replaces it with a Variable.get call, so it must never reach a generated DAG.
@@ -78,10 +78,10 @@ class Host(BaseModel):
                 return _hook(remote_host=name, username=username, password=self.password)
             try:
                 password = self.password.get()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 # No Airflow metadata database available, e.g. when generating DAG files offline.
                 # Rendering rewrites this into a Variable.get call, so the value itself is unused.
-                _log.info("Could not resolve variable %s, falling back to an unresolved password", self.password.key)
+                _logger.debug("Could not resolve Airflow variable %s", self.password.key, exc_info=True)
                 password = UNRESOLVED_PASSWORD
             if isinstance(password, dict):
                 # TODO

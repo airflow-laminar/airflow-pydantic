@@ -157,8 +157,10 @@ class TestConfig:
 
         if _airflow_3() is False and dag_id == "test_six":
             try:
-                from airflow.timetables.trigger import DeltaTriggerTimetable  # noqa: F401
+                from airflow.timetables import trigger
             except ImportError:
+                return
+            if not hasattr(trigger, "DeltaTriggerTimetable"):
                 # DeltaTriggerTimetable was added in Airflow 2.11.
                 return
 

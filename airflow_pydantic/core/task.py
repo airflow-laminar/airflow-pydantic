@@ -142,7 +142,7 @@ class TaskArgs(BaseModel, validate_assignment=True):
 
 
 TaskReference = Union[str, "Task"]
-TaskAttribute = Union[str, tuple[str, str], tuple["Task", str]]  # noqa: UP007
+TaskAttribute = str | tuple[str, str] | tuple["Task", str]
 
 
 class Task(TaskArgs, TaskRenderMixin, TaskInstantiateMixin, validate_assignment=True):

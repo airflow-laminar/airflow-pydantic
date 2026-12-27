@@ -165,7 +165,8 @@ if _airflow_3():
             with settings.Session() as session:
                 session.execute(text("SELECT 1"))
             return True
-        except Exception:  # noqa: BLE001
+        except Exception:
+            getLogger(__name__).debug("Airflow database probe failed", exc_info=True)
             return False
 
     def _get_pool_via_cli(pool_name: str) -> "PoolType | None":
@@ -264,7 +265,7 @@ if _airflow_3():
                 }
             ]
 
-            with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".json", delete=False) as f:
                 json.dump(pool_data, f)
                 temp_path = f.name
 
@@ -314,8 +315,8 @@ if _airflow_3():
                 )
             except PoolNotFound:
                 raise
-            except Exception as e:  # noqa: BLE001
-                _log.debug(f"Direct get_pool failed for {pool_name}: {e}")
+            except Exception:
+                getLogger(__name__).debug("Direct get_pool failed for %s", pool_name, exc_info=True)
 
         # Try CLI fallback
         pool = _get_pool_via_cli(pool_name)
@@ -344,8 +345,8 @@ if _airflow_3():
                 client = get_current_api_client()
                 client.create_pool(name=name, slots=slots, description=description, include_deferred=include_deferred)
                 return get_pool(name)
-            except Exception as e:  # noqa: BLE001
-                _log.debug(f"Direct create_pool failed for {name}: {e}")
+            except Exception:
+                getLogger(__name__).debug("Direct create_pool failed for %s", name, exc_info=True)
 
         # Try CLI fallback
         if _create_pool_via_cli(name, slots, description, include_deferred):
@@ -478,9 +479,9 @@ else:
             if len(args) > 1:
                 raise TypeError(f"Param expected at most 1 positional argument, got {len(args)}")
             self.value = args[0] if args else kwargs.pop("value", None)
-            self.default = kwargs.get("default", None)
-            self.title = kwargs.get("title", None)
-            self.description = kwargs.get("description", None)
+            self.default = kwargs.get("default")
+            self.title = kwargs.get("title")
+            self.description = kwargs.get("description")
 
             type = kwargs.get("type", "object")
             if not isinstance(type, list):

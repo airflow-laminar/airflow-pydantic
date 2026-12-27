@@ -3,6 +3,7 @@
 import os
 
 import pytest
+from pydantic import Field, ValidationError
 
 from airflow_pydantic.core.base import BaseModel
 
@@ -111,7 +112,7 @@ class TestBaseModel:
 
         class TestModel(BaseModel):
             name: str
-            config: dict = {}  # noqa: RUF012
+            config: dict = Field(default_factory=dict)
 
         template = TestModel(name="template", config={"a": 1, "b": 2})
         model = TestModel.model_validate({"name": "new", "config": {"c": 3}, "template": template})
@@ -128,7 +129,7 @@ class TestBaseModel:
             name: str
 
         # Non-dict input should pass through validation
-        with pytest.raises(Exception):  # noqa: B017
+        with pytest.raises(ValidationError):
             TestModel.model_validate("not a dict")
 
     def test_model_roundtrip(self):
