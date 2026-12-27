@@ -182,12 +182,14 @@ def _is_implicit_ssh_config_key_file(ssh_hook, key_file: str) -> bool:
         return False
     try:
         import paramiko
-
+    except ImportError:
+        return False
+    try:
         ssh_conf = paramiko.SSHConfig()
         with ssh_config.open() as config_fd:
             ssh_conf.parse(config_fd)
         identity_files = ssh_conf.lookup(remote_host).get("identityfile") or []
-    except Exception:  # noqa: BLE001
+    except (OSError, ValueError, paramiko.SSHException):
         return False
     return any(str(Path(identity_file).expanduser()) == str(Path(key_file).expanduser()) for identity_file in identity_files)
 

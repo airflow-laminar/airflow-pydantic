@@ -111,7 +111,7 @@ class DagRenderMixin:
         if format:
             _log.info("Formatting the generated code...")
             # Format the code using black
-            with NamedTemporaryFile("w+", suffix=".py", delete=False) as temp_file:
+            with NamedTemporaryFile("w+", encoding="utf-8", suffix=".py", delete=False) as temp_file:
                 _log.debug("Writing formatted code to temporary file: %s", temp_file.name)
                 temp_file.write(ret)
                 temp_filename = temp_file.name
@@ -129,7 +129,7 @@ class DagRenderMixin:
                 _log.info("Neither 'ruff' nor 'black' is installed. Please install one of them to format the code.")
 
             # Read the formatted file
-            with open(temp_filename, "r") as f:
+            with open(temp_filename, encoding="utf-8") as f:
                 ret = f.read()
 
             # Clean up the temporary file

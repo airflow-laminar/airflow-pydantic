@@ -1,5 +1,8 @@
 def test_all():
-    from airflow_pydantic import BaseModel, Dag, Task  # noqa: F401
+    from airflow_pydantic import BaseModel, Dag, Task
+
+    assert issubclass(Dag, BaseModel)
+    assert issubclass(Task, BaseModel)
 
 
 def test_reexports():

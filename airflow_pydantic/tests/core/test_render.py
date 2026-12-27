@@ -1,16 +1,16 @@
 from airflow_pydantic import Dag
 
 try:
-    from airflow import DAG  # noqa: F401
+    from airflow import DAG
 
-    _HAVE_AIRFLOW = True
+    _HAVE_AIRFLOW = DAG is not None
 except ImportError:
     _HAVE_AIRFLOW = False
 
 try:
-    from airflow.providers.ssh.operators.ssh import SSHOperator  # noqa: F401
+    from airflow.providers.ssh.operators.ssh import SSHOperator
 
-    _HAVE_AIRFLOW_SSH = True
+    _HAVE_AIRFLOW_SSH = SSHOperator is not None
 except ImportError:
     _HAVE_AIRFLOW_SSH = False
 

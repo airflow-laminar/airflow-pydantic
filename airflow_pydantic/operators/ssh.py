@@ -19,7 +19,7 @@ __all__ = (
     "SSHTaskArgs",
 )
 
-_log = getLogger(__name__)
+_logger = getLogger(__name__)
 
 
 class SSHTaskArgs(TaskArgs):
@@ -148,8 +148,8 @@ class SSHTaskArgs(TaskArgs):
 
                 try:
                     data["ssh_hook"] = data["ssh_hook_foo"]()
-                except Exception:  # noqa: BLE001
-                    # Skip, might only run in situ
+                except Exception:
+                    _logger.debug("SSH hook factory unavailable outside Airflow", exc_info=True)
                     data["ssh_hook"] = None
 
             if isinstance(ssh_hook, (FunctionType, MethodType)):
@@ -158,8 +158,8 @@ class SSHTaskArgs(TaskArgs):
 
                 try:
                     data["ssh_hook"] = data["ssh_hook_foo"]()
-                except Exception:  # noqa: BLE001
-                    # Skip, might only run in situ
+                except Exception:
+                    _logger.debug("SSH hook factory unavailable outside Airflow", exc_info=True)
                     data["ssh_hook"] = None
         return data
 
@@ -174,9 +174,9 @@ class SSHTaskArgs(TaskArgs):
                 try:
                     # If it's a callable, we need to call it to get the SSHHook instance
                     v = v()
-                except Exception:  # noqa: BLE001
+                except Exception:
                     # Skip, might only run in situ
-                    _log.info("Failed to call ssh_hook callable: %s", v)
+                    _logger.debug("Failed to call SSH hook factory", exc_info=True)
                     v = None
 
             try:
@@ -186,9 +186,9 @@ class SSHTaskArgs(TaskArgs):
                     v = v.execute().hook()
                 if isinstance(v, (Host,)):
                     v = v.hook()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 # Skip, might only run in situ
-                _log.info("Failed to execute BalancerHostQueryConfiguration or Host: %s", v)
+                _logger.debug("Failed to resolve SSH hook from balancer or host", exc_info=True)
                 v = None
 
             if isinstance(v, dict):
@@ -219,7 +219,7 @@ class SSHTask(Task, SSHTaskArgs):
         if not isinstance(v, type):
             raise TypeError(f"operator must be 'airflow.providers.ssh.operators.ssh.SSHOperator', got: {v}")
         if issubclass(v, _AirflowPydanticMarker):
-            _log.info("SSHOperator is a marker class, returning as is")
+            _logger.info("SSHOperator is a marker class, returning as is")
             return v
         if not issubclass(v, SSHOperator):
             raise TypeError(f"operator must be 'airflow.providers.ssh.operators.ssh.SSHOperator', got: {v}")

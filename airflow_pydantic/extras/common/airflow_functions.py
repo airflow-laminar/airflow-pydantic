@@ -137,8 +137,8 @@ def _get_api_base_url(base_url=None):
         url = conf.get("api", "base_url", fallback=None)
         if url:
             return url.rstrip("/")
-    except Exception as e:  # noqa: BLE001
-        _log.debug(f"Could not read api base_url from airflow config: {e}")
+    except Exception:
+        getLogger(__name__).debug("Could not read api base_url from airflow config", exc_info=True)
     return "http://localhost:8080"
 
 
@@ -180,8 +180,8 @@ def _create_api_request(backend=None):
 
     try:
         return _pool_runtime._airflow3_request(backend)
-    except Exception as e:  # noqa: BLE001
-        _log.debug(f"Could not create API client from connection: {e}")
+    except Exception:
+        getLogger(__name__).debug("Could not create API client from connection", exc_info=True)
 
     base_url = _get_api_base_url(backend.get("base_url"))
     token = _get_api_token(base_url, token=backend.get("token"))
